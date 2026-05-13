@@ -6,7 +6,7 @@ const isProtectedRoute = createRouteMatcher([
     "/resume(.*)",
     "/ai-cover-letter(.*)",
     "/interview prep(.*)",
-
+    "/mock-interview(.*)",
     "/onboarding(.*)",
 ]);
 export default clerkMiddleware(async (auth, req) => {
