@@ -1,4 +1,6 @@
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/nextjs'
+'use client'
+
+import { Show, SignInButton, UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
 import React from 'react'
 import { Button, buttonVariants } from './ui/button'
@@ -11,11 +13,8 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { checkUser } from '@/lib/checkUser'
 
-const Header = async () => {
-
-    await checkUser();
+const Header = () => {
     return (
         <header className='fixed top-0 w-full border-b border-white/5 bg-background/40 backdrop-blur-2xl z-50 transition-all duration-300 shadow-[0_4px_30px_rgba(0,0,0,0.1)]'>
             <nav className='container mx-auto flex h-20 items-center justify-between px-4 md:px-8'>
@@ -43,8 +42,8 @@ const Header = async () => {
 
                 <div className='flex items-center gap-1 md:gap-2'>
                     {/* User Auth Section */}
-                    <div suppressHydrationWarning className="flex items-center gap-1 md:gap-2">
-                        <SignedIn>
+                    <div className="flex items-center gap-1 md:gap-2">
+                        <Show when="signed-in">
                             {/* Dashboard Link */}
                             <Link href="/dashboard" className="hidden md:flex">
                                 <Button variant="ghost" className="flex items-center gap-2 text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all rounded-full px-4 font-medium text-sm">
@@ -105,15 +104,15 @@ const Header = async () => {
                                     afterSignOutUrl='/' 
                                 />
                             </div>
-                        </SignedIn>
+                        </Show>
 
-                        <SignedOut>
+                        <Show when="signed-out">
                             <SignInButton mode="modal">
                                 <Button className="h-9 rounded-full px-6 text-sm font-semibold shadow-lg hover:shadow-primary/20 hover:scale-105 transition-all bg-primary text-primary-foreground">
                                     Sign In
                                 </Button>
                             </SignInButton>
-                        </SignedOut>
+                        </Show>
                     </div>
                 </div>
             </nav>
