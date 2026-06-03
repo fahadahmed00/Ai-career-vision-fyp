@@ -8,6 +8,12 @@ import { cn } from "@/lib/utils";
 import { vapi } from "@/lib/vapi.sdk";
 import { interviewer } from "@/data/mock-interview";
 import { saveFeedback } from "@/actions/mock-interview";
+import {
+  getInterviewAttempts,
+  incrementInterviewAttempt,
+  checkPremiumUnlockRequired,
+} from "@/actions/payment";
+import PremiumPaymentModal from "./premium-payment-modal";
 import { toast } from "sonner";
 import { Mic, PhoneOff, Loader2, Sparkles, Activity } from "lucide-react";
 
@@ -31,7 +37,28 @@ const Agent = ({
     const [messages, setMessages] = useState([]);
     const [isSpeaking, setIsSpeaking] = useState(false);
     const [lastMessage, setLastMessage] = useState("");
+    const [showPaymentModal, setShowPaymentModal] = useState(false);
+    const [attemptCount, setAttemptCount] = useState(0);
+    const [needsPremium, setNeedsPremium] = useState(false);
     const vapiAssistantId = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID ?? "af21d5d6-096c-401a-aead-660b774fbba4";
+
+    // Load attempt count and check if premium is needed
+    useEffect(() => {
+        const loadAttemptData = async () => {
+            try {
+                const attempts = await getInterviewAttempts(interviewId);
+                setAttemptCount(attempts);
+
+                // Check if premium unlock is needed (globally per account, unless admin-granted)
+                const requiresPremium = await checkPremiumUnlockRequired();
+                setNeedsPremium(requiresPremium);
+            } catch (error) {
+                console.error("Error loading attempt data:", error);
+            }
+        };
+
+        loadAttemptData();
+    }, [interviewId]);
 
     useEffect(() => {
         const onCallStart = () => {
@@ -108,7 +135,9 @@ const Agent = ({
 
                 if (success && id) {
                     toast.success("Feedback generated successfully!");
-                    router.push(`/mock-interview/${interviewId}/feedback`);
+                    setTimeout(() => {
+                        window.location.href = `/mock-interview/${interviewId}/feedback`;
+                    }, 1000);
                 } else {
                     toast.error("Failed to generate feedback.");
                     router.push("/mock-interview");
@@ -130,7 +159,31 @@ const Agent = ({
     }, [callStatus, messages, interviewId, feedbackId, router]);
 
     const handleCall = async () => {
+        // Check if premium is needed (2+ attempts without premium)
+        if (needsPremium) {
+            setShowPaymentModal(true);
+            toast.info("Unlock premium to continue practicing!");
+            return;
+        }
+
         setCallStatus(CallStatus.CONNECTING);
+
+        // Increment attempt count
+        try {
+            const newAttempts = await incrementInterviewAttempt(interviewId);
+            console.log("Interview attempt incremented. New count:", newAttempts);
+            setAttemptCount(newAttempts);
+
+            // Check if we just reached 2 attempts - show payment prompt after call
+            if (newAttempts === 2) {
+                toast.info("2 free attempts used. After this, unlock premium for unlimited practice!", { duration: 5000 });
+            }
+        } catch (error) {
+            console.error("Error incrementing attempt:", error);
+            toast.error("Error tracking interview attempt. Please try again.");
+            setCallStatus(CallStatus.INACTIVE);
+            return;
+        }
 
         try {
             let formattedQuestions = "";
@@ -180,8 +233,26 @@ const Agent = ({
         vapi.stop();
     };
 
+    const handlePaymentSuccess = async () => {
+        // Reload attempt data to refresh premium status
+        try {
+            const requiresPremium = await checkPremiumUnlockRequired(interviewId);
+            setNeedsPremium(requiresPremium);
+        } catch (error) {
+            console.error("Error refreshing premium status:", error);
+        }
+    };
+
     return (
         <div className="flex flex-col gap-12 w-full animate-fadeIn pb-20">
+            {/* Payment Modal */}
+            <PremiumPaymentModal
+                isOpen={showPaymentModal}
+                onClose={() => setShowPaymentModal(false)}
+                interviewId={interviewId}
+                attemptCount={attemptCount}
+                onPaymentSuccess={handlePaymentSuccess}
+            />
             {/* Visual Interface */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-5xl mx-auto px-4 mt-8">
                 {/* AI Interviewer Side */}

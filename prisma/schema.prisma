@@ -30,11 +30,23 @@ model User {
   experience Int?
   bio        String?
 
+  // Interview Feature Tracking (Global per account)
+  freeAttempts      Int     @default(0) // Total free interview attempts for this account
+  isPremiumUnlocked Boolean @default(false) // Premium unlocked after payment
+  
+  // Admin Authority Features
+  isAdmin                  Boolean   @default(false) // User is admin
+  adminGrantedFreeAccess   Boolean   @default(false) // Admin granted unlimited free access
+  adminGrantedBy           String? // Admin user ID who granted access
+  adminGrantedAt           DateTime? // When access was granted
+  adminAccessRevokedAt     DateTime? // When access was revoked (if applicable)
+
   assessments     Assessment[]
   resumes         Resume?
   coverLetter     CoverLetter[]
   mockInterviews  MockInterview[]
   feedbacks       Feedback[]
+  payments        Payment[]
 }
 
 model Assessment {
@@ -116,16 +128,16 @@ enum MarketOutlook {
 }
 
 model MockInterview {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  role      String
-  level     String
-  type      String
-  techstack String[]
-  questions String[] // Array of strings (questions)
-  finalized Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  role          String
+  level         String
+  type          String
+  techstack     String[]
+  questions     String[] // Array of strings (questions)
+  finalized     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
 
   feedbacks Feedback[]
 
@@ -148,4 +160,32 @@ model Feedback {
 
   @@index([interviewId])
   @@index([userId])
+}
+
+model Payment {
+  id                String         @id @default(cuid())
+  userId            String
+  user              User           @relation(fields: [userId], references: [id])
+  amount            Float // Amount in PKR/USD
+  currency          String         @default("PKR")
+  paymentMethod     String         // jazzcash, easypaisa, visa
+  transactionId     String         @unique // Transaction ID from payment provider
+  status            PaymentStatus  @default(PENDING) // pending, completed, failed
+  cardBrand         String? // visa, mastercard, etc (for card payments)
+  cardLast4         String? // Last 4 digits (for card payments)
+  phoneNumber       String? // Phone number (for JazzCash/EasyPaisa)
+  description       String? // Payment description
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([transactionId])
+  @@index([paymentMethod])
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
 }
